@@ -9,7 +9,7 @@ extension Hash.Trie {
         package let key: Hash.Once<Key>
 
         @usableFromInline
-        package let value: Value
+        package var value: Value
 
         @inlinable
         package init(key: Hash.Once<Key>, value: Value) {

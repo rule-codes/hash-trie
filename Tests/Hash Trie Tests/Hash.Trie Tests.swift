@@ -117,4 +117,63 @@ struct `Hash.Trie Tests` {
         #expect(copy == trie)
         #expect(comparisons.count < 64)
     }
+
+    @Test
+    func `entry gives the key that is held and not the one asked with`() {
+        let held = Comparisons()
+        var trie = Hash.Trie<Key, Int>()
+        trie.insert(key: Hashing.spread.key(1, comparisons: held), value: 7)
+        #expect(trie.entry(key: Hashing.spread.key(1))?.key.comparisons === held)
+        #expect(trie.entry(key: Hashing.spread.key(1))?.value == 7)
+        #expect(trie.entry(key: Hashing.spread.key(2)) == nil)
+    }
+
+    @Test(arguments: Hashing.allCases, 0..<4 as Range<UInt64>)
+    func `modify changes the value of a held key and no copy`(hashing: Hashing, seed: UInt64) {
+        var generator = Threefry.Generator(key: .init(seed: seed))
+        var pair = Pair(hashing, steps: 200, &generator)
+        let copy = pair
+        for id in 0..<96 {
+            let key = hashing.key(id)
+            let before = pair.model[key]
+            pair.model[key]? += 10
+            #expect(
+                pair.trie.modify(key: key) {
+                    $0 += 10
+                    return $0 - 10
+                } == before
+            )
+        }
+        #expect(pair.holds)
+        #expect(copy.holds)
+    }
+
+    @Test(arguments: Hashing.allCases)
+    func `modify makes no node for an absent key and at most one per level for a held one`(hashing: Hashing) {
+        var generator = Threefry.Generator(key: .init(seed: 15))
+        let pair = Pair(hashing, steps: 100, &generator)
+        for id in 0..<96 {
+            var copy = pair.trie
+            let found = copy.modify(key: hashing.key(id)) { $0 += 1 } != nil
+            let nodes = Nodes(of: copy, notIn: pair.trie)
+            #expect(nodes.fresh <= (found ? nodes.depth : 0))
+        }
+    }
+
+    @Test(arguments: Hashing.allCases)
+    func `modify works on the value in its place`(hashing: Hashing) {
+        var trie = Hash.Trie<Key, [Int]>()
+        for id in 0..<20 {
+            var value: [Int] = []
+            value.reserveCapacity(1_000)
+            trie.insert(key: hashing.key(id), value: value)
+        }
+        for id in 0..<20 {
+            let capacity = trie.modify(key: hashing.key(id)) { value in
+                value.append(id)
+                return value.capacity
+            }
+            #expect(capacity.map { $0 >= 1_000 } == true)
+        }
+    }
 }

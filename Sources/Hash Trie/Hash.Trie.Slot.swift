@@ -96,6 +96,27 @@ extension Hash.Trie.Slot {
     }
 
     @inlinable
+    package mutating func modify<R>(_ key: Hash.Once<Key>, at level: Int, _ body: (inout Value) -> R) -> R? {
+        let taken = exchange(&self, with: .branch(.init()))
+        switch consume taken {
+        case .entry(var entry):
+            let result = body(&entry.value)
+            self = .entry(entry)
+            return result
+
+        case .collision(var collision):
+            let result = collision.modify(key, body)
+            self = .collision(collision)
+            return result
+
+        case .branch(var branch):
+            let result = branch.modify(key, at: level, body)
+            self = .branch(branch)
+            return result
+        }
+    }
+
+    @inlinable
     package consuming func removing(_ key: Hash.Once<Key>, at level: Int) -> Self? {
         switch consume self {
         case .entry:
@@ -107,6 +128,49 @@ extension Hash.Trie.Slot {
         case .branch(var branch):
             branch.remove(key, at: level)
             return branch.slot
+        }
+    }
+}
+
+extension Hash.Trie.Slot {
+
+    @inlinable
+    package func entry(for key: Hash.Once<Key>) -> Hash.Trie<Key, Value>.Entry? {
+        entries.first { $0.key == key }
+    }
+
+    @inlinable
+    package func isDisjoint(with other: Self, at level: Int) -> Bool {
+        if let hash, let known = other.hash {
+            return hash != known || entries.allSatisfy { other.entry(for: $0.key) == nil }
+        }
+        return branch(at: level).isDisjoint(with: other.branch(at: level), at: level)
+    }
+
+    @inlinable
+    package func isSubset(of other: Self, at level: Int) -> Bool {
+        if let known = other.hash {
+            return hash == known && entries.allSatisfy { other.entry(for: $0.key) != nil }
+        }
+        return branch(at: level).isSubset(of: other.branch(at: level), at: level)
+    }
+}
+
+extension Hash.Trie.Slot where Value: Equatable {
+
+    @inlinable
+    package func conflicts<E: Swift::Error>(
+        with other: Self,
+        at level: Int,
+        _ body: (Hash.Trie<Key, Value>.Entry, Hash.Trie<Key, Value>.Entry) throws(E) -> Void
+    ) throws(E) {
+        guard let hash, let known = other.hash else {
+            return try branch(at: level).conflicts(with: other.branch(at: level), at: level, body)
+        }
+        let entries = entries
+        guard hash == known, !entries.isTriviallyIdentical(to: other.entries) else { return }
+        for entry in entries {
+            if let match = other.entry(for: entry.key), match.value != entry.value { try body(entry, match) }
         }
     }
 }

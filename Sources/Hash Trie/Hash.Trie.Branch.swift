@@ -82,6 +82,11 @@ extension Hash.Trie.Branch {
     }
 
     @inlinable
+    package mutating func modify<R>(_ key: Hash.Once<Key>, at level: Int, _ body: (inout Value) -> R) -> R? {
+        slots[occupied.rank(of: .init(hash: key.hash, level: level))].modify(key, at: level + 1, body)
+    }
+
+    @inlinable
     package mutating func remove(_ key: Hash.Once<Key>, at level: Int) {
         let bit = Hash.Trie<Key, Value>.Bits(hash: key.hash, level: level)
         let rank = occupied.rank(of: bit)
@@ -92,6 +97,49 @@ extension Hash.Trie.Branch {
         } else {
             slots.remove(at: rank)
             occupied.pattern ^= bit.pattern
+        }
+    }
+}
+
+extension Hash.Trie.Branch {
+
+    @inlinable
+    package func isDisjoint(with other: Self, at level: Int) -> Bool {
+        if slots.isTriviallyIdentical(to: other.slots) { return count == 0 }
+        var common = Hash.Trie<Key, Value>.Selection.intersection.positions(occupied, other.occupied)
+        while let bit = common.pop() {
+            guard let slot = self[bit], let match = other[bit] else { continue }
+            guard slot.isDisjoint(with: match, at: level + 1) else { return false }
+        }
+        return true
+    }
+
+    @inlinable
+    package func isSubset(of other: Self, at level: Int) -> Bool {
+        if slots.isTriviallyIdentical(to: other.slots) { return true }
+        guard count <= other.count else { return false }
+        var remaining = occupied
+        while let bit = remaining.pop() {
+            guard let slot = self[bit], let match = other[bit] else { return false }
+            guard slot.isSubset(of: match, at: level + 1) else { return false }
+        }
+        return true
+    }
+}
+
+extension Hash.Trie.Branch where Value: Equatable {
+
+    @inlinable
+    package func conflicts<E: Swift::Error>(
+        with other: Self,
+        at level: Int,
+        _ body: (Hash.Trie<Key, Value>.Entry, Hash.Trie<Key, Value>.Entry) throws(E) -> Void
+    ) throws(E) {
+        if slots.isTriviallyIdentical(to: other.slots) { return }
+        var common = Hash.Trie<Key, Value>.Selection.intersection.positions(occupied, other.occupied)
+        while let bit = common.pop() {
+            guard let slot = self[bit], let match = other[bit] else { continue }
+            try slot.conflicts(with: match, at: level + 1, body)
         }
     }
 }

@@ -38,6 +38,12 @@ extension Hash.Trie.Collision {
         entries[index] = .init(key: present.key, value: entry.value)
         return present.value
     }
+
+    @inlinable
+    package mutating func modify<R>(_ key: Hash.Once<Key>, _ body: (inout Value) -> R) -> R? {
+        guard let index = entries.firstIndex(where: { $0.key == key }) else { return nil }
+        return body(&entries[index].value)
+    }
 }
 
 extension Hash.Trie.Collision: Equatable where Value: Equatable {

@@ -40,6 +40,11 @@ extension Hash.Trie {
     public subscript(key: Key) -> Value? {
         root.entry(for: Hash.Once(key), at: 0)?.value
     }
+
+    @inlinable
+    public func entry(key: Key) -> (key: Key, value: Value)? {
+        root.entry(for: Hash.Once(key), at: 0).map { ($0.key.value, $0.value) }
+    }
 }
 
 extension Hash.Trie {
@@ -57,6 +62,13 @@ extension Hash.Trie {
         guard let entry = root.entry(for: key, at: 0) else { return nil }
         root.remove(key, at: 0)
         return entry.value
+    }
+
+    @inlinable
+    public mutating func modify<R>(key: Key, _ body: (inout Value) -> R) -> R? {
+        let key = Hash.Once(key)
+        guard root.entry(for: key, at: 0) != nil else { return nil }
+        return root.modify(key, at: 0, body)
     }
 }
 

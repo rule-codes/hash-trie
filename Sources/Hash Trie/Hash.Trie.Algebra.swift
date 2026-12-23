@@ -39,3 +39,33 @@ extension Hash.Trie.Algebra {
         .init(root: Hash.Trie<Key, Value>.Selection.subtraction.merge(trie.root, other.root, at: 0))
     }
 }
+
+extension Hash.Trie.Algebra {
+
+    @inlinable
+    public func isDisjoint(with other: Hash.Trie<Key, Value>) -> Bool {
+        trie.root.isDisjoint(with: other.root, at: 0)
+    }
+
+    @inlinable
+    public func isSubset(of other: Hash.Trie<Key, Value>) -> Bool {
+        trie.root.isSubset(of: other.root, at: 0)
+    }
+}
+
+extension Hash.Trie.Algebra where Value: Equatable {
+
+    @inlinable
+    public func union<E: Swift::Error>(
+        _ other: Hash.Trie<Key, Value>,
+        resolving rule: (Key, Value, Value) throws(E) -> Value
+    ) throws(E) -> Hash.Trie<Key, Value> {
+        var merged = union(other)
+        try trie.root.conflicts(with: other.root, at: 0) {
+            (left: Hash.Trie<Key, Value>.Entry, right: Hash.Trie<Key, Value>.Entry) throws(E) in
+            let value = try rule(left.key.value, left.value, right.value)
+            merged.root.modify(left.key, at: 0) { $0 = value }
+        }
+        return merged
+    }
+}
