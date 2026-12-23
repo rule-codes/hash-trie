@@ -1,0 +1,120 @@
+import Hash_Trie
+import Testing
+import Threefry
+
+@Suite
+struct `Hash.Trie Tests` {
+
+    @Test
+    func `an empty trie holds nothing`() {
+        let trie = Hash.Trie<String, Int>()
+        #expect(trie.isEmpty)
+        #expect(trie.count == 0)
+        #expect(trie["a"] == nil)
+        #expect(!trie.contains(key: "a"))
+    }
+
+    @Test
+    func `insert gives the value it replaced and remove the value it took`() {
+        var trie = Hash.Trie<String, Int>()
+        #expect(trie.insert(key: "a", value: 1) == nil)
+        #expect(trie.insert(key: "a", value: 2) == 1)
+        #expect(trie.contains(key: "a"))
+        #expect(trie.remove(key: "b") == nil)
+        #expect(trie.remove(key: "a") == 2)
+        #expect(trie.isEmpty)
+    }
+
+    @Test
+    func `a value that is nil is still held`() {
+        var trie = Hash.Trie<Int, Int?>()
+        trie.insert(key: 1, value: nil)
+        trie.insert(key: 1, value: nil)
+        #expect(trie.count == 1)
+        #expect(trie.contains(key: 1))
+        #expect(trie.remove(key: 1) == .some(nil))
+        #expect(trie.isEmpty)
+    }
+
+    @Test(arguments: Hashing.allCases, 0..<8 as Range<UInt64>)
+    func `every step agrees with a dictionary`(hashing: Hashing, seed: UInt64) {
+        var generator = Threefry.Generator(key: .init(seed: seed))
+        var pair = Pair()
+        for _ in 0..<300 {
+            #expect(pair.step(hashing, &generator))
+            #expect(pair.holds)
+        }
+    }
+
+    @Test(arguments: Hashing.allCases)
+    func `a copy is unchanged after the other is edited`(hashing: Hashing) {
+        var generator = Threefry.Generator(key: .init(seed: 11))
+        var pair = Pair()
+        var copies: [Pair] = []
+        for _ in 0..<200 {
+            copies.append(pair)
+            #expect(pair.step(hashing, &generator))
+        }
+        #expect(copies.allSatisfy { $0.holds })
+    }
+
+    @Test(arguments: Hashing.allCases)
+    func `an edit of a copy makes at most as many nodes as the trie is deep`(hashing: Hashing) {
+        var generator = Threefry.Generator(key: .init(seed: 12))
+        var pair = Pair(hashing, steps: 100, &generator)
+        for _ in 0..<300 {
+            let copy = pair.trie
+            #expect(pair.step(hashing, &generator))
+            let nodes = Nodes(of: pair.trie, notIn: copy)
+            #expect(nodes.fresh <= nodes.depth)
+        }
+    }
+
+    @Test(arguments: Hashing.allCases)
+    func `removing an absent key makes no node`(hashing: Hashing) {
+        var generator = Threefry.Generator(key: .init(seed: 13))
+        let pair = Pair(hashing, steps: 100, &generator)
+        var copy = pair.trie
+        copy.remove(key: hashing.key(1_000))
+        #expect(Nodes(of: copy, notIn: pair.trie).fresh == 0)
+    }
+
+    @Test(arguments: Hashing.allCases, 0..<8 as Range<UInt64>)
+    func `tries built in different orders are equal and hash equally`(hashing: Hashing, seed: UInt64) {
+        var generator = Threefry.Generator(key: .init(seed: seed))
+        let pair = Pair(hashing, steps: 200, &generator)
+        var other = Hash.Trie<Key, Int>()
+        for id in 200..<240 { other.insert(key: hashing.key(id), value: 0) }
+        for (key, value) in pair.model.shuffled(using: &generator) { other.insert(key: key, value: value) }
+        for id in 200..<240 { other.remove(key: hashing.key(id)) }
+        #expect(other == pair.trie)
+        #expect(other.hashValue == pair.trie.hashValue)
+    }
+
+    @Test(arguments: Hashing.allCases)
+    func `tries that differ in one value or one key are not equal`(hashing: Hashing) {
+        var generator = Threefry.Generator(key: .init(seed: 14))
+        let pair = Pair(hashing, steps: 200, &generator)
+        for (key, value) in pair.model {
+            var changed = pair.trie
+            changed.insert(key: key, value: value + 1)
+            #expect(changed != pair.trie)
+            changed.remove(key: key)
+            #expect(changed != pair.trie)
+            changed.insert(key: hashing.key(key.id + 1_000), value: value)
+            #expect(changed != pair.trie)
+        }
+    }
+
+    @Test
+    func `equality skips what two copies share`() {
+        let comparisons = Comparisons()
+        var trie = Hash.Trie<Key, Int>()
+        for id in 0..<1_000 { trie.insert(key: Hashing.spread.key(id, comparisons: comparisons), value: id) }
+        var copy = trie
+        copy.insert(key: Hashing.spread.key(500), value: 500)
+        comparisons.count = 0
+        #expect(copy == trie)
+        #expect(comparisons.count < 64)
+    }
+}
