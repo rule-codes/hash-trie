@@ -82,12 +82,12 @@ extension Hash.Trie.Branch {
     }
 
     @inlinable
-    package mutating func modify<R>(
+    package mutating func modify<R, E: Swift::Error>(
         _ key: Hash.Once<Key>,
         at level: Int,
-        _ body: (inout Hash.Trie<Key, Value>.Entry) -> R
-    ) -> R? {
-        slots[occupied.rank(of: .init(hash: key.hash, level: level))].modify(key, at: level + 1, body)
+        _ body: (inout Hash.Trie<Key, Value>.Entry) throws(E) -> R
+    ) throws(E) -> R? {
+        try slots[occupied.rank(of: .init(hash: key.hash, level: level))].modify(key, at: level + 1, body)
     }
 
     @inlinable

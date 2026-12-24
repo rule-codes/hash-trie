@@ -176,4 +176,20 @@ struct `Hash.Trie Tests` {
             #expect(capacity.map { $0 >= 1_000 } == true)
         }
     }
+
+    @Test(arguments: Hashing.allCases)
+    func `an edit that throws keeps what it changed`(hashing: Hashing) {
+        var trie = Hash.Trie<Key, Int>()
+        for id in 0..<40 { trie.insert(key: hashing.key(id), value: id) }
+        #expect(throws: Stopped.self) {
+            try trie.modify(key: hashing.key(7)) { (value: inout Int) throws(Stopped) in
+                value = 70
+                throw Stopped()
+            }
+        }
+        #expect(trie[hashing.key(7)] == 70)
+        #expect(trie.count == 40)
+    }
 }
+
+private struct Stopped: Swift.Error {}

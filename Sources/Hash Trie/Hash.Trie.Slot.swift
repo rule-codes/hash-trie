@@ -96,27 +96,24 @@ extension Hash.Trie.Slot {
     }
 
     @inlinable
-    package mutating func modify<R>(
+    package mutating func modify<R, E: Swift::Error>(
         _ key: Hash.Once<Key>,
         at level: Int,
-        _ body: (inout Hash.Trie<Key, Value>.Entry) -> R
-    ) -> R? {
+        _ body: (inout Hash.Trie<Key, Value>.Entry) throws(E) -> R
+    ) throws(E) -> R? {
         let taken = exchange(&self, with: .branch(.init()))
         switch consume taken {
         case .entry(var entry):
-            let result = body(&entry)
-            self = .entry(entry)
-            return result
+            defer { self = .entry(entry) }
+            return try body(&entry)
 
         case .collision(var collision):
-            let result = collision.modify(key, body)
-            self = .collision(collision)
-            return result
+            defer { self = .collision(collision) }
+            return try collision.modify(key, body)
 
         case .branch(var branch):
-            let result = branch.modify(key, at: level, body)
-            self = .branch(branch)
-            return result
+            defer { self = .branch(branch) }
+            return try branch.modify(key, at: level, body)
         }
     }
 

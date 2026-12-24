@@ -79,10 +79,15 @@ extension Hash.Trie {
     }
 
     @inlinable
-    public mutating func modify<R>(key: Key, _ body: (inout Value) -> R) -> R? {
+    public mutating func modify<R, E: Swift::Error>(
+        key: Key,
+        _ body: (inout Value) throws(E) -> R
+    ) throws(E) -> R? {
         let key = Hash.Once(key)
         guard root.entry(for: key, at: 0) != nil else { return nil }
-        return root.modify(key, at: 0) { body(&$0.value) }
+        return try root.modify(key, at: 0) { (entry: inout Entry) throws(E) -> R in
+            try body(&entry.value)
+        }
     }
 }
 
