@@ -64,7 +64,7 @@ extension Hash.Trie.Algebra where Value: Equatable {
         try trie.root.conflicts(with: other.root, at: 0) {
             (left: Hash.Trie<Key, Value>.Entry, right: Hash.Trie<Key, Value>.Entry) throws(E) in
             let value = try rule(left.key.value, left.value, right.value)
-            merged.root.modify(left.key, at: 0) { $0 = value }
+            merged.root.modify(left.key, at: 0) { $0.value = value }
         }
         return merged
     }

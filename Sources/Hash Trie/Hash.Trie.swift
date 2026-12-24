@@ -1,5 +1,7 @@
 public import Cardinal
 public import Hash
+public import Index
+public import Ordinal
 public import Tagged
 
 extension Hash {
@@ -65,10 +67,22 @@ extension Hash.Trie {
     }
 
     @inlinable
+    @discardableResult
+    public mutating func exchange(key: Key) -> Key? {
+        let key = Hash.Once(key)
+        guard root.entry(for: key, at: 0) != nil else { return nil }
+        return root.modify(key, at: 0) { entry in
+            let replaced = entry.key.value
+            entry = Entry(key: key, value: entry.value)
+            return replaced
+        }
+    }
+
+    @inlinable
     public mutating func modify<R>(key: Key, _ body: (inout Value) -> R) -> R? {
         let key = Hash.Once(key)
         guard root.entry(for: key, at: 0) != nil else { return nil }
-        return root.modify(key, at: 0, body)
+        return root.modify(key, at: 0) { body(&$0.value) }
     }
 }
 
@@ -104,5 +118,41 @@ extension Hash.Trie: Swift::Sequence {
     @inlinable
     public func makeIterator() -> Iterator {
         Iterator(root)
+    }
+}
+
+extension Hash.Trie {
+
+    @inlinable
+    public func position(of key: Key) -> Index<Key>? {
+        root.rank(of: Hash.Once(key), at: 0).map { Tagged(Ordinal(UInt($0))) }
+    }
+
+    @inlinable
+    public subscript(position position: Index<Key>) -> (key: Key, value: Value) {
+        let rank = Int(bitPattern: position)
+        precondition(rank >= 0 && rank < root.count, "position out of bounds")
+        let entry = root.entry(at: rank)
+        return (entry.key.value, entry.value)
+    }
+}
+
+extension Hash.Trie {
+
+    @inlinable
+    public func filter<E: Swift::Error>(
+        _ isIncluded: ((key: Key, value: Value)) throws(E) -> Bool
+    ) throws(E) -> Self {
+        let kept = try compactMap(values: { (key: Key, value: Value) throws(E) -> Value? in
+            try isIncluded((key, value)) ? value : nil
+        })
+        return kept.root.count == root.count ? self : kept
+    }
+
+    @inlinable
+    public func compactMap<T, E: Swift::Error>(
+        values transform: (Key, Value) throws(E) -> T?
+    ) throws(E) -> Hash.Trie<Key, T> {
+        .init(root: try root.compactMap(values: transform))
     }
 }

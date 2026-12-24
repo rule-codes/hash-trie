@@ -96,11 +96,15 @@ extension Hash.Trie.Slot {
     }
 
     @inlinable
-    package mutating func modify<R>(_ key: Hash.Once<Key>, at level: Int, _ body: (inout Value) -> R) -> R? {
+    package mutating func modify<R>(
+        _ key: Hash.Once<Key>,
+        at level: Int,
+        _ body: (inout Hash.Trie<Key, Value>.Entry) -> R
+    ) -> R? {
         let taken = exchange(&self, with: .branch(.init()))
         switch consume taken {
         case .entry(var entry):
-            let result = body(&entry.value)
+            let result = body(&entry)
             self = .entry(entry)
             return result
 
@@ -172,5 +176,13 @@ extension Hash.Trie.Slot where Value: Equatable {
         for entry in entries {
             if let match = other.entry(for: entry.key), match.value != entry.value { try body(entry, match) }
         }
+    }
+}
+
+extension Hash.Trie.Slot {
+
+    @inlinable
+    package var isEntry: Bool {
+        if case .entry = self { true } else { false }
     }
 }

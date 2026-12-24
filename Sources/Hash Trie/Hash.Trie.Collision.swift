@@ -40,9 +40,12 @@ extension Hash.Trie.Collision {
     }
 
     @inlinable
-    package mutating func modify<R>(_ key: Hash.Once<Key>, _ body: (inout Value) -> R) -> R? {
+    package mutating func modify<R>(
+        _ key: Hash.Once<Key>,
+        _ body: (inout Hash.Trie<Key, Value>.Entry) -> R
+    ) -> R? {
         guard let index = entries.firstIndex(where: { $0.key == key }) else { return nil }
-        return body(&entries[index].value)
+        return body(&entries[index])
     }
 }
 

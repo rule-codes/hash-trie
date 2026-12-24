@@ -17,6 +17,8 @@ let package = Package(
     dependencies: [
         .package(url: "https://github.com/rule-codes/hash", branch: "main"),
         .package(url: "https://github.com/rule-codes/cardinal", branch: "main"),
+        .package(url: "https://github.com/rule-codes/index", branch: "main"),
+        .package(url: "https://github.com/rule-codes/ordinal", branch: "main"),
         .package(url: "https://github.com/rule-codes/tagged", branch: "main"),
         .package(url: "https://github.com/rule-codes/threefry", branch: "main"),
     ],
@@ -26,6 +28,8 @@ let package = Package(
             dependencies: [
                 .product(name: "Hash", package: "hash"),
                 .product(name: "Cardinal", package: "cardinal"),
+                .product(name: "Index", package: "index"),
+                .product(name: "Ordinal", package: "ordinal"),
                 .product(name: "Tagged", package: "tagged"),
             ]
         ),
@@ -34,6 +38,8 @@ let package = Package(
             dependencies: [
                 .target(name: "Hash Trie"),
                 .product(name: "Cardinal", package: "cardinal"),
+                .product(name: "Index", package: "index"),
+                .product(name: "Ordinal", package: "ordinal"),
                 .product(name: "Tagged", package: "tagged"),
                 .product(name: "Threefry", package: "threefry"),
             ]

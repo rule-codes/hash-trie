@@ -5,14 +5,14 @@ extension Hash.Trie {
     public struct Iterator {
 
         @usableFromInline
-        var path: [IndexingIterator<[Slot]>]
+        var path: [Cursor]
 
         @usableFromInline
         var colliding: IndexingIterator<[Entry]>
 
         @inlinable
         init(_ root: Branch) {
-            path = [root.slots.makeIterator()]
+            path = [Cursor(slots: root.slots)]
             colliding = [].makeIterator()
         }
     }
@@ -26,19 +26,29 @@ extension Hash.Trie.Iterator: IteratorProtocol {
     public mutating func next() -> (key: Key, value: Value)? {
         if let entry = colliding.next() { return (entry.key.value, entry.value) }
         while !path.isEmpty {
-            switch path[path.endIndex - 1].next() {
+            let top = path.endIndex - 1
+            guard path[top].index < path[top].slots.count else {
+                if path[top].descends {
+                    path.removeLast()
+                } else {
+                    path[top].descends = true
+                    path[top].index = 0
+                }
+                continue
+            }
+            let slot = path[top].slots[path[top].index]
+            path[top].index += 1
+            switch slot {
             case .entry(let entry):
-                return (entry.key.value, entry.value)
+                if !path[top].descends { return (entry.key.value, entry.value) }
 
             case .collision(let collision):
+                guard path[top].descends else { continue }
                 colliding = collision.entries.makeIterator()
                 return next()
 
             case .branch(let branch):
-                path.append(branch.slots.makeIterator())
-
-            case nil:
-                path.removeLast()
+                if path[top].descends { path.append(Cursor(slots: branch.slots)) }
             }
         }
         return nil

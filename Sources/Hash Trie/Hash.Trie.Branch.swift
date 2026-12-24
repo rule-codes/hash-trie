@@ -82,7 +82,11 @@ extension Hash.Trie.Branch {
     }
 
     @inlinable
-    package mutating func modify<R>(_ key: Hash.Once<Key>, at level: Int, _ body: (inout Value) -> R) -> R? {
+    package mutating func modify<R>(
+        _ key: Hash.Once<Key>,
+        at level: Int,
+        _ body: (inout Hash.Trie<Key, Value>.Entry) -> R
+    ) -> R? {
         slots[occupied.rank(of: .init(hash: key.hash, level: level))].modify(key, at: level + 1, body)
     }
 
@@ -141,5 +145,115 @@ extension Hash.Trie.Branch where Value: Equatable {
             guard let slot = self[bit], let match = other[bit] else { continue }
             try slot.conflicts(with: match, at: level + 1, body)
         }
+    }
+}
+
+extension Hash.Trie.Branch {
+
+    @inlinable
+    package func visit(depth: Int, _ body: (Hash.Trie<Key, Value>.Node) -> Void) {
+        let elements = slots.count(where: \.isEntry)
+        body(.init(depth: depth, elements: elements, children: slots.count - elements, isCollision: false))
+        for slot in slots {
+            switch slot {
+            case .entry:
+                continue
+
+            case .collision(let collision):
+                body(
+                    .init(depth: depth + 1, elements: collision.entries.count, children: 0, isCollision: true)
+                )
+
+            case .branch(let branch):
+                branch.visit(depth: depth + 1, body)
+            }
+        }
+    }
+}
+
+extension Hash.Trie.Branch {
+
+    @inlinable
+    package func rank(of key: Hash.Once<Key>, at level: Int) -> Int? {
+        let bit = Hash.Trie<Key, Value>.Bits(hash: key.hash, level: level)
+        guard occupied.contains(bit) else { return nil }
+        let index = occupied.rank(of: bit)
+        let below: Int?
+        switch slots[index] {
+        case .entry(let entry):
+            return entry.key == key ? slots[..<index].count(where: \.isEntry) : nil
+
+        case .collision(let collision):
+            below = collision.entries.firstIndex { $0.key == key }
+
+        case .branch(let branch):
+            below = branch.rank(of: key, at: level + 1)
+        }
+        guard var rank = below else { return nil }
+        for (offset, slot) in slots.enumerated() where slot.isEntry || offset < index {
+            rank += slot.count
+        }
+        return rank
+    }
+
+    @inlinable
+    package func entry(at rank: Int) -> Hash.Trie<Key, Value>.Entry {
+        var remaining = rank
+        for case .entry(let entry) in slots {
+            if remaining == 0 { return entry }
+            remaining -= 1
+        }
+        for slot in slots where !slot.isEntry {
+            guard remaining >= slot.count else {
+                switch slot {
+                case .collision(let collision): return collision.entries[remaining]
+                case .branch(let branch): return branch.entry(at: remaining)
+                case .entry(let entry): return entry
+                }
+            }
+            remaining -= slot.count
+        }
+        preconditionFailure("position out of bounds")
+    }
+}
+
+extension Hash.Trie.Branch {
+
+    @inlinable
+    package func compactMap<T, E: Swift::Error>(
+        values transform: (Key, Value) throws(E) -> T?
+    ) throws(E) -> Hash.Trie<Key, T>.Branch {
+        var mapped = [Hash.Trie<Key, T>.Slot?](repeating: nil, count: slots.count)
+        for (index, slot) in slots.enumerated() {
+            guard case .entry(let entry) = slot else { continue }
+            if let value = try transform(entry.key.value, entry.value) {
+                mapped[index] = .entry(.init(key: entry.key, value: value))
+            }
+        }
+        for (index, slot) in slots.enumerated() {
+            switch slot {
+            case .entry:
+                continue
+
+            case .collision(let collision):
+                var entries: [Hash.Trie<Key, T>.Entry] = []
+                for entry in collision.entries {
+                    if let value = try transform(entry.key.value, entry.value) {
+                        entries.append(.init(key: entry.key, value: value))
+                    }
+                }
+                mapped[index] = .init(entries)
+
+            case .branch(let branch):
+                mapped[index] = try branch.compactMap(values: transform).slot
+            }
+        }
+        var result = Hash.Trie<Key, T>.Branch()
+        var remaining = occupied
+        for slot in mapped {
+            guard let bit = remaining.pop() else { break }
+            if let slot { result.append(slot, bit: .init(pattern: bit.pattern)) }
+        }
+        return result
     }
 }
