@@ -1,54 +1,75 @@
-public import Index
-public import Ordinal
-public import Tagged
-
 extension Hash.Trie {
 
-    public struct Location: Equatable, Sendable {
+    public struct Location: Hashable, Sendable {
 
-        public let descents: [Int]
+        @usableFromInline
+        package var path: UInt128
 
-        public let offset: Int
+        @usableFromInline
+        package var route: UInt128
 
-        public let isEnd: Bool
+        @usableFromInline
+        package var place: Int
 
         @inlinable
-        package init(descents: [Int], offset: Int, isEnd: Bool) {
-            self.descents = descents
-            self.offset = offset
-            self.isEnd = isEnd
+        package init(path: UInt128, route: UInt128, offset: Int) {
+            self.path = path
+            self.route = route
+            self.place = offset
         }
+    }
+}
+
+extension Hash.Trie.Location {
+
+    @inlinable
+    public var offset: Int { place }
+
+    @inlinable
+    public var isEnd: Bool { path == .max }
+
+    public var descents: [Int] {
+        guard !isEnd else { return [] }
+        var descents: [Int] = []
+        var rest = path
+        while rest != 0 {
+            descents.append(Int(truncatingIfNeeded: rest >> 122) - 1)
+            rest <<= 6
+        }
+        return descents
     }
 
     @inlinable
-    public func location(of position: Index<Key>) -> Location {
-        var remaining = Int(bitPattern: position)
-        precondition(remaining >= 0 && remaining <= root.count, "position out of bounds")
-        guard remaining < root.count else {
-            return Location(descents: [], offset: root.slots.count { !$0.isEntry }, isEnd: true)
-        }
-        if root.slots.count == 1, case .collision = root.slots[0] {
-            return Location(descents: [], offset: remaining, isEnd: false)
-        }
-        var descents: [Int] = []
-        var branch = root
-        descending: while true {
-            let own = branch.slots.count(where: \.isEntry)
-            if remaining < own { break }
-            remaining -= own
-            var child = 0
-            for slot in branch.slots where !slot.isEntry {
-                guard remaining >= slot.count else {
-                    descents.append(child)
-                    guard case .branch(let below) = slot else { break descending }
-                    branch = below
-                    continue descending
-                }
-                remaining -= slot.count
-                child += 1
-            }
-            preconditionFailure("position out of bounds")
-        }
-        return Location(descents: descents, offset: remaining, isEnd: false)
+    @inline(__always)
+    package func slot(at level: Int) -> Int {
+        Int(truncatingIfNeeded: route >> (level * 5)) & 31
+    }
+
+    @inlinable
+    @inline(__always)
+    package func child(at level: Int) -> Int {
+        Int(truncatingIfNeeded: path >> (122 - level * 6)) & 63 - 1
+    }
+
+    @inlinable
+    @inline(__always)
+    package mutating func turn(to slot: Int, at level: Int) {
+        route &= (1 << (level * 5)) &- 1
+        route |= UInt128(truncatingIfNeeded: slot) << (level * 5)
+        path &= .max << (128 - level * 6)
+    }
+
+    @inlinable
+    @inline(__always)
+    package mutating func descend(into child: Int, at level: Int) {
+        path |= UInt128(truncatingIfNeeded: child + 1) << (122 - level * 6)
+    }
+}
+
+extension Hash.Trie.Location: Comparable {
+
+    @inlinable
+    public static func < (lhs: Self, rhs: Self) -> Bool {
+        lhs.path == rhs.path ? lhs.place < rhs.place : lhs.path < rhs.path
     }
 }

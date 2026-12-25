@@ -161,3 +161,44 @@ extension Hash.Trie {
         .init(root: try root.compactMap(values: transform))
     }
 }
+
+extension Hash.Trie {
+
+    @inlinable
+    public func location(of position: Index<Key>) -> Location {
+        let rank = Int(bitPattern: position)
+        precondition(rank >= 0 && rank <= root.count, "position out of bounds")
+        guard rank < root.count else { return end }
+        return root.location(of: rank)
+    }
+
+    @inlinable
+    public func location(key: Key) -> Location? {
+        root.location(of: Hash.Once(key))
+    }
+
+    @inlinable
+    public func location(after location: Location) -> Location {
+        precondition(!location.isEnd, "location out of bounds")
+        var next = location
+        return root.advance(&next, at: 0) ? next : end
+    }
+
+    @inlinable
+    public func position(at location: Location) -> Index<Key> {
+        let rank = location.isEnd ? root.count : root.rank(at: location)
+        return Tagged(Ordinal(UInt(rank)))
+    }
+
+    @inlinable
+    public subscript(location location: Location) -> (key: Key, value: Value) {
+        precondition(!location.isEnd, "location out of bounds")
+        let entry = root.entry(at: location)
+        return (entry.key.value, entry.value)
+    }
+
+    @inlinable
+    package var end: Location {
+        Location(path: .max, route: 0, offset: root.children.count)
+    }
+}

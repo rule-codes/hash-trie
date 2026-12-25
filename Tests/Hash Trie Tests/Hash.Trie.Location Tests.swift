@@ -52,6 +52,35 @@ struct `Hash.Trie.Location Tests` {
         #expect(trie.location(of: 2).descents == [])
     }
 
+    @Test(arguments: Hashing.allCases)
+    func `a location found by key, by position and by stepping is one`(hashing: Hashing) {
+        var trie = Hash.Trie<Key, Int>()
+        for id in 0..<600 {
+            trie.insert(key: hashing.key(id), value: id)
+        }
+        for id in stride(from: 0, to: 600, by: 3) {
+            trie.remove(key: hashing.key(id))
+        }
+        var location = trie.location(of: Index<Key>(Ordinal(0)))
+        var rank: UInt = 0
+        for (key, value) in trie {
+            let position = Index<Key>(Ordinal(rank))
+            #expect(trie.location(key: key) == location)
+            #expect(trie.location(of: position) == location)
+            #expect(trie.position(at: location) == position)
+            #expect(trie[location: location].value == value)
+            let next = trie.location(after: location)
+            #expect(location < next)
+            location = next
+            rank += 1
+        }
+        #expect(rank == 400)
+        #expect(location.isEnd)
+        #expect(location == trie.location(of: Index<Key>(Ordinal(rank))))
+        #expect(trie.position(at: location) == Index<Key>(Ordinal(rank)))
+        #expect(trie.location(key: hashing.key(0)) == nil)
+    }
+
     @Test
     func `exchange puts the given key in place of the equal one`() {
         var trie = Hash.Trie<Key, Int>()

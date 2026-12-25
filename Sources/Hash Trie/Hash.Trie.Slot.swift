@@ -142,6 +142,7 @@ extension Hash.Trie.Slot {
 
     @inlinable
     package func isDisjoint(with other: Self, at level: Int) -> Bool {
+        if case .entry(let left) = self, case .entry(let right) = other { return left.key != right.key }
         if let hash, let known = other.hash {
             return hash != known || entries.allSatisfy { other.entry(for: $0.key) == nil }
         }
@@ -150,6 +151,7 @@ extension Hash.Trie.Slot {
 
     @inlinable
     package func isSubset(of other: Self, at level: Int) -> Bool {
+        if case .entry(let left) = self, case .entry(let right) = other { return left.key == right.key }
         if let known = other.hash {
             return hash == known && entries.allSatisfy { other.entry(for: $0.key) != nil }
         }
