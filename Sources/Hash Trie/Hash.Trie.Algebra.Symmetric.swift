@@ -23,3 +23,6 @@ extension Hash.Trie.Algebra.Symmetric {
         .init(root: Hash.Trie<Key, Value>.Selection.difference.merge(trie.root, other.root, at: 0))
     }
 }
+
+extension Hash.Trie.Algebra.Symmetric: Swift.Equatable where Key: Swift.Equatable, Value: Swift.Equatable {}
+extension Hash.Trie.Algebra.Symmetric: Swift.Hashable where Key: Swift.Hashable, Value: Swift.Hashable {}

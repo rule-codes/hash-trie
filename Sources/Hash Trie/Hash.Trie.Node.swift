@@ -30,3 +30,5 @@ extension Hash.Trie {
         root.visit(depth: 0, body)
     }
 }
+
+extension Hash.Trie.Node: Swift.Hashable where Key: Swift.Hashable, Value: Swift.Hashable {}

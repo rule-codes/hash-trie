@@ -69,3 +69,6 @@ extension Hash.Trie.Algebra where Value: Equatable {
         return merged
     }
 }
+
+extension Hash.Trie.Algebra: Swift.Equatable where Key: Swift.Equatable, Value: Swift.Equatable {}
+extension Hash.Trie.Algebra: Swift.Hashable where Key: Swift.Hashable, Value: Swift.Hashable {}
