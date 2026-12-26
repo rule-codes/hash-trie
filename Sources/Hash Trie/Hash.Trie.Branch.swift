@@ -134,11 +134,9 @@ extension Hash.Trie.Branch {
     package mutating func remove(_ key: Hash.Once<Key>, at level: Int) {
         let bit = Hash.Trie<Key, Value>.Bits(hash: key.hash, level: level)
         let rank = occupied.rank(of: bit)
-        let slot = exchange(&slots[rank], with: .branch(.init()))
         count -= 1
-        if let rest = slot.removing(key, at: level + 1) {
-            if rest.isEntry { children.pattern &= ~bit.pattern } else { children.pattern |= bit.pattern }
-            slots[rank] = rest
+        if slots[rank].remove(key, at: level + 1) {
+            if slots[rank].isEntry { children.pattern &= ~bit.pattern } else { children.pattern |= bit.pattern }
         } else {
             slots.remove(at: rank)
             occupied.pattern ^= bit.pattern
@@ -520,10 +518,8 @@ extension Hash.Trie.Branch {
             occupied.pattern ^= bit.pattern
             return
         }
-        let slot = exchange(&slots[rank], with: .branch(.init()))
-        if let rest = slot.discarding(key, at: level + 1) {
-            if rest.isEntry { children.pattern &= ~bit.pattern }
-            slots[rank] = rest
+        if slots[rank].discard(key, at: level + 1) {
+            if slots[rank].isEntry { children.pattern &= ~bit.pattern }
         } else {
             slots.remove(at: rank)
             occupied.pattern ^= bit.pattern

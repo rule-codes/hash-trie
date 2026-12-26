@@ -118,18 +118,22 @@ extension Hash.Trie.Slot {
     }
 
     @inlinable
-    package consuming func removing(_ key: Hash.Once<Key>, at level: Int) -> Self? {
-        switch consume self {
+    package mutating func remove(_ key: Hash.Once<Key>, at level: Int) -> Bool {
+        let taken = exchange(&self, with: .branch(.init()))
+        switch consume taken {
         case .entry:
-            return nil
+            return false
 
         case .collision(let collision):
-            return Self(collision.entries.filter { $0.key != key })
+            guard let rest = Self(collision.entries.filter { $0.key != key }) else { return false }
+            self = rest
 
         case .branch(var branch):
             branch.remove(key, at: level)
-            return branch.slot
+            guard let rest = branch.slot else { return false }
+            self = rest
         }
+        return true
     }
 }
 
@@ -230,17 +234,21 @@ extension Hash.Trie.Slot {
     }
 
     @inlinable
-    package consuming func discarding(_ key: Hash.Once<Key>, at level: Int) -> Self? {
-        switch consume self {
+    package mutating func discard(_ key: Hash.Once<Key>, at level: Int) -> Bool {
+        let taken = exchange(&self, with: .branch(.init()))
+        switch consume taken {
         case .entry:
-            return nil
+            return false
 
         case .collision(let collision):
-            return Self(collision.entries)
+            guard let rest = Self(collision.entries) else { return false }
+            self = rest
 
         case .branch(var branch):
             branch.discard(key, at: level)
-            return branch.slot
+            guard let rest = branch.slot else { return false }
+            self = rest
         }
+        return true
     }
 }

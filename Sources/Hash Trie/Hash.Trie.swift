@@ -43,23 +43,29 @@ extension Hash.Trie {
         get {
             root.entry(for: Hash.Once(key), at: 0)?.value
         }
+        @inline(__always)
         _modify {
-            let key = Hash.Once(key)
-            guard root.entry(for: key, at: 0) != nil else {
-                var value: Value? = nil
-                defer {
-                    if let value { _ = root.insert(Entry(key: key, value: value), at: 0) }
+            var value: Value? = nil
+            var offset: Int32 = -1
+            var held = key
+            do {
+                let key = Hash.Once(key)
+                if root.entry(for: key, at: 0) != nil {
+                    let taken = root.take(key, at: 0)
+                    held = taken.key.value
+                    value = taken.value
+                    offset = Int32(truncatingIfNeeded: taken.offset)
                 }
-                yield &value
-                return
             }
-            let (held, taken, offset) = root.take(key, at: 0)
-            var value = Optional(consume taken)
             defer {
                 if let value {
-                    root.put(Entry(key: held, value: value), at: offset, level: 0)
-                } else {
-                    root.discard(held, at: 0)
+                    if offset < 0 {
+                        _ = root.insert(Entry(key: Hash.Once(held), value: value), at: 0)
+                    } else {
+                        root.put(Entry(key: Hash.Once(held), value: value), at: Int(offset), level: 0)
+                    }
+                } else if offset >= 0 {
+                    root.discard(Hash.Once(held), at: 0)
                 }
             }
             yield &value
@@ -71,6 +77,7 @@ extension Hash.Trie {
         get {
             root.entry(for: Hash.Once(key), at: 0)?.value ?? defaultValue()
         }
+        @inline(__always)
         _modify {
             let key = Hash.Once(key)
             if root.entry(for: key, at: 0) == nil {
