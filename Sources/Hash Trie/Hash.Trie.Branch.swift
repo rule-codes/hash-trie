@@ -40,8 +40,14 @@ extension Hash.Trie.Branch: Equatable where Value: Equatable {
             case (.entry(let entry), .entry(let match)):
                 guard entry.key == match.key, entry.value == match.value else { return false }
 
-            case (let slot, let match):
-                guard slot == match else { return false }
+            case (.branch(let branch), .branch(let match)):
+                guard branch == match else { return false }
+
+            case (.collision(let collision), .collision(let match)):
+                guard collision == match else { return false }
+
+            default:
+                return false
             }
         }
         return true
