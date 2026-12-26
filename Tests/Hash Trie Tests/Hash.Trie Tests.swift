@@ -214,6 +214,26 @@ struct `Hash.Trie Tests` {
     }
 
     @Test(arguments: Hashing.allCases)
+    func `an edit through a default inserts it once and shares no value`(hashing: Hashing) {
+        var trie = Hash.Trie<Key, Held>()
+        var made = 0
+        func fresh() -> Held {
+            made += 1
+            return Held()
+        }
+        for _ in 0..<2 {
+            for id in 0..<20 {
+                var isUnique = false
+                func check(_ value: inout Held) { isUnique = isKnownUniquelyReferenced(&value.mark) }
+                check(&trie[hashing.key(id), default: fresh()])
+                #expect(isUnique)
+            }
+        }
+        #expect(made == 20)
+        #expect(trie.count == 20)
+    }
+
+    @Test(arguments: Hashing.allCases)
     func `an edit that throws keeps what it changed`(hashing: Hashing) {
         var trie = Hash.Trie<Key, Int>()
         for id in 0..<40 { trie.insert(key: hashing.key(id), value: id) }

@@ -67,6 +67,23 @@ extension Hash.Trie {
     }
 
     @inlinable
+    public subscript(key: Key, default defaultValue: @autoclosure () -> Value) -> Value {
+        get {
+            root.entry(for: Hash.Once(key), at: 0)?.value ?? defaultValue()
+        }
+        _modify {
+            let key = Hash.Once(key)
+            if root.entry(for: key, at: 0) == nil {
+                _ = root.insert(Entry(key: key, value: defaultValue()), at: 0)
+            }
+            let (held, taken, offset) = root.take(key, at: 0)
+            var value = consume taken
+            defer { root.put(Entry(key: held, value: value), at: offset, level: 0) }
+            yield &value
+        }
+    }
+
+    @inlinable
     public func entry(key: Key) -> (key: Key, value: Value)? {
         root.entry(for: Hash.Once(key), at: 0).map { ($0.key.value, $0.value) }
     }
