@@ -64,7 +64,7 @@ extension Hash.Trie.Branch {
 
     @inlinable
     package func prefix(_ length: Int) -> Self {
-        var result = Self(reserving: slots.count)
+        var result = Self(reserving: length == 0 ? 0 : slots.count)
         var remaining = occupied
         for slot in slots.prefix(length) {
             guard let bit = remaining.pop() else { break }

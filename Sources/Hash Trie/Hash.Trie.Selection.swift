@@ -71,8 +71,20 @@ extension Hash.Trie.Selection {
         _ right: Hash.Trie<Key, Value>.Slot,
         at level: Int
     ) -> Hash.Trie<Key, Value>.Slot? {
-        if case .entry(let present) = left, case .entry(let other) = right, present.key == other.key {
-            return both ? left : nil
+        if case .entry(let present) = left, case .entry(let other) = right {
+            if present.key == other.key { return both ? left : nil }
+            if !self.right { return self.left ? left : nil }
+        }
+        if !self.right {
+            if case .entry(let present) = left, case .branch(let other) = right {
+                let shared = other.entry(for: present.key, at: level) != nil
+                return (shared ? both : self.left) ? left : nil
+            }
+            if case .branch(let branch) = left, case .entry(let other) = right {
+                let present = branch.entry(for: other.key, at: level)
+                if !self.left { return present.map { .entry($0) } }
+                if present == nil { return left }
+            }
         }
         if let hash = left.hash, hash == right.hash {
             return .init(merge(.init(hash: hash, entries: left.entries), .init(hash: hash, entries: right.entries)))
@@ -88,8 +100,8 @@ extension Hash.Trie.Selection {
     ) -> Hash.Trie<Key, Value>.Branch {
         if left.slots.isTriviallyIdentical(to: right.slots) { return both ? left : .init() }
         var remaining = positions(left.occupied, right.occupied)
-        var merged: Hash.Trie<Key, Value>.Branch? =
-            nests && remaining == left.occupied ? nil : .init(reserving: remaining.count)
+        let capacity = remaining.count
+        var merged: Hash.Trie<Key, Value>.Branch? = nests && remaining == left.occupied ? nil : .init()
         var kept = 0
         while let bit = remaining.pop() {
             let present = left[bit]
@@ -106,7 +118,10 @@ extension Hash.Trie.Selection {
                 }
                 merged = left.prefix(kept)
             }
-            if let slot { merged?.append(slot, bit: bit) }
+            if let slot {
+                if merged?.slots.isEmpty == true { merged?.slots.reserveCapacity(capacity) }
+                merged?.append(slot, bit: bit)
+            }
         }
         guard let merged else { return left }
         return nests && merged.count == left.count ? left : merged
