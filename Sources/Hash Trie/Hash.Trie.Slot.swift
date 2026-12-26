@@ -185,3 +185,62 @@ extension Hash.Trie.Slot {
         if case .entry = self { true } else { false }
     }
 }
+
+extension Hash.Trie.Slot {
+
+    @inlinable
+    package mutating func take(
+        _ key: Hash.Once<Key>,
+        at level: Int
+    ) -> (key: Hash.Once<Key>, value: Value, offset: Int) {
+        let taken = exchange(&self, with: .branch(.init()))
+        switch consume taken {
+        case .entry:
+            preconditionFailure("A branch takes its own entries")
+
+        case .collision(var collision):
+            defer { self = .collision(collision) }
+            guard let offset = collision.entries.firstIndex(where: { $0.key == key }) else {
+                preconditionFailure("The key is in the trie")
+            }
+            let entry = collision.entries.remove(at: offset)
+            return (entry.key, entry.value, offset)
+
+        case .branch(var branch):
+            defer { self = .branch(branch) }
+            return branch.take(key, at: level)
+        }
+    }
+
+    @inlinable
+    package mutating func put(_ entry: Hash.Trie<Key, Value>.Entry, at offset: Int, level: Int) {
+        let taken = exchange(&self, with: .branch(.init()))
+        switch consume taken {
+        case .entry:
+            preconditionFailure("A branch puts its own entries")
+
+        case .collision(var collision):
+            collision.entries.insert(entry, at: offset)
+            self = .collision(collision)
+
+        case .branch(var branch):
+            branch.put(entry, at: offset, level: level)
+            self = .branch(branch)
+        }
+    }
+
+    @inlinable
+    package consuming func discarding(_ key: Hash.Once<Key>, at level: Int) -> Self? {
+        switch consume self {
+        case .entry:
+            return nil
+
+        case .collision(let collision):
+            return Self(collision.entries)
+
+        case .branch(var branch):
+            branch.discard(key, at: level)
+            return branch.slot
+        }
+    }
+}

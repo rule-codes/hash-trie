@@ -29,9 +29,43 @@ extension Hash.Trie {
 
 extension Hash.Trie.Branch: Sendable where Key: Sendable, Value: Sendable {}
 
-extension Hash.Trie.Branch: Equatable where Value: Equatable {}
+extension Hash.Trie.Branch: Equatable where Value: Equatable {
+
+    @inlinable
+    package static func == (lhs: Self, rhs: Self) -> Bool {
+        if lhs.slots.isTriviallyIdentical(to: rhs.slots) { return true }
+        guard lhs.count == rhs.count, lhs.occupied == rhs.occupied, lhs.children == rhs.children else { return false }
+        for index in lhs.slots.indices {
+            switch (lhs.slots[index], rhs.slots[index]) {
+            case (.entry(let entry), .entry(let match)):
+                guard entry.key == match.key, entry.value == match.value else { return false }
+
+            case (let slot, let match):
+                guard slot == match else { return false }
+            }
+        }
+        return true
+    }
+}
 
 extension Hash.Trie.Branch {
+
+    @inlinable
+    package init(reserving capacity: Int) {
+        self.init()
+        slots.reserveCapacity(capacity)
+    }
+
+    @inlinable
+    package func prefix(_ length: Int) -> Self {
+        var result = Self(reserving: slots.count)
+        var remaining = occupied
+        for slot in slots.prefix(length) {
+            guard let bit = remaining.pop() else { break }
+            result.append(slot, bit: bit)
+        }
+        return result
+    }
 
     @inlinable
     package init(_ slot: Hash.Trie<Key, Value>.Slot, bit: Hash.Trie<Key, Value>.Bits) {
@@ -450,5 +484,50 @@ extension Hash.Trie.Branch {
         }
         location.turn(to: first, at: level + 1)
         return true
+    }
+}
+
+extension Hash.Trie.Branch {
+
+    @inlinable
+    package mutating func take(
+        _ key: Hash.Once<Key>,
+        at level: Int
+    ) -> (key: Hash.Once<Key>, value: Value, offset: Int) {
+        let bit = Hash.Trie<Key, Value>.Bits(hash: key.hash, level: level)
+        let rank = occupied.rank(of: bit)
+        guard !children.contains(bit), case .entry(let entry) = slots[rank] else {
+            return slots[rank].take(key, at: level + 1)
+        }
+        slots.remove(at: rank)
+        return (entry.key, entry.value, 0)
+    }
+
+    @inlinable
+    package mutating func put(_ entry: Hash.Trie<Key, Value>.Entry, at offset: Int, level: Int) {
+        let bit = Hash.Trie<Key, Value>.Bits(hash: entry.key.hash, level: level)
+        let rank = occupied.rank(of: bit)
+        guard children.contains(bit) else { return slots.insert(.entry(entry), at: rank) }
+        slots[rank].put(entry, at: offset, level: level + 1)
+    }
+
+    @inlinable
+    package mutating func discard(_ key: Hash.Once<Key>, at level: Int) {
+        let bit = Hash.Trie<Key, Value>.Bits(hash: key.hash, level: level)
+        let rank = occupied.rank(of: bit)
+        count -= 1
+        guard children.contains(bit) else {
+            occupied.pattern ^= bit.pattern
+            return
+        }
+        let slot = exchange(&slots[rank], with: .branch(.init()))
+        if let rest = slot.discarding(key, at: level + 1) {
+            if rest.isEntry { children.pattern &= ~bit.pattern }
+            slots[rank] = rest
+        } else {
+            slots.remove(at: rank)
+            occupied.pattern ^= bit.pattern
+            children.pattern &= ~bit.pattern
+        }
     }
 }

@@ -177,6 +177,42 @@ struct `Hash.Trie Tests` {
         }
     }
 
+    @Test(arguments: Hashing.allCases, 0..<4 as Range<UInt64>)
+    func `an edit through the subscript agrees with a dictionary`(hashing: Hashing, seed: UInt64) {
+        var generator = Threefry.Generator(key: .init(seed: seed))
+        var pair = Pair(hashing, steps: 120, &generator)
+        for step in 0..<300 {
+            let key = hashing.key(Int.random(in: 0..<96, using: &generator))
+            let value = step.isMultiple(of: 3) ? nil : step
+            let copy = pair
+            pair.trie[key]?.negate()
+            pair.model[key]?.negate()
+            pair.trie[key] = value
+            pair.model[key] = value
+            #expect(pair.holds)
+            #expect(copy.holds)
+            var built = Hash.Trie<Key, Int>()
+            for (key, value) in pair.model { built.insert(key: key, value: value) }
+            #expect(built == pair.trie)
+        }
+    }
+
+    @Test(arguments: Hashing.allCases)
+    func `an edit through the subscript does not share the value it edits`(hashing: Hashing) {
+        var trie = Hash.Trie<Key, Held>()
+        for id in 0..<20 { trie[hashing.key(id)] = Held() }
+        for id in 0..<20 {
+            var isUnique = false
+            func check(_ value: inout Held?) {
+                guard var held = value.take() else { return }
+                isUnique = isKnownUniquelyReferenced(&held.mark)
+                value = held
+            }
+            check(&trie[hashing.key(id)])
+            #expect(isUnique)
+        }
+    }
+
     @Test(arguments: Hashing.allCases)
     func `an edit that throws keeps what it changed`(hashing: Hashing) {
         var trie = Hash.Trie<Key, Int>()
@@ -193,3 +229,9 @@ struct `Hash.Trie Tests` {
 }
 
 private struct Stopped: Swift.Error {}
+
+private final class Mark {}
+
+private struct Held {
+    var mark = Mark()
+}
