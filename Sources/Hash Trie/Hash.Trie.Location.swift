@@ -1,6 +1,6 @@
 extension Hash.Trie {
 
-    public struct Location: Hashable, Sendable {
+    public struct Location: Hashable, Sendable, BitwiseCopyable {
 
         @usableFromInline
         package var path: UInt128

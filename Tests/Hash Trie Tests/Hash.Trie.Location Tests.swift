@@ -82,6 +82,12 @@ struct `Hash.Trie.Location Tests` {
     }
 
     @Test
+    func `a location is bitwise copyable whatever the trie holds`() {
+        func require(_: (some BitwiseCopyable).Type) {}
+        require(Hash.Trie<Key, [Int]>.Location.self)
+    }
+
+    @Test
     func `exchange puts the given key in place of the equal one`() {
         var trie = Hash.Trie<Key, Int>()
         let first = Comparisons()
