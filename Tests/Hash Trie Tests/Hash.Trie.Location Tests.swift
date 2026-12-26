@@ -50,6 +50,20 @@ struct `Hash.Trie.Location Tests` {
         #expect(nodes.count == 1)
         #expect(nodes.first?.isCollision == true)
         #expect(trie.location(of: 2).descents == [])
+        #expect(trie.location(of: 2).offset == 2)
+    }
+
+    @Test(arguments: Hashing.allCases)
+    func `the visited nodes hold every entry and every node but the root once`(hashing: Hashing) {
+        var trie = Hash.Trie<Key, Int>()
+        for id in 0..<600 {
+            trie.insert(key: hashing.key(id), value: id)
+        }
+        var nodes: [Hash.Trie<Key, Int>.Node] = []
+        trie.visit { nodes.append($0) }
+        #expect(nodes.map(\.elements).reduce(0, +) == 600)
+        #expect(nodes.map(\.children).reduce(1, +) == nodes.count)
+        #expect(nodes.first?.depth == 0)
     }
 
     @Test(arguments: Hashing.allCases)

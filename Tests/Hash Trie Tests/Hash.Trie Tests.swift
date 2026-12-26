@@ -234,6 +234,16 @@ struct `Hash.Trie Tests` {
     }
 
     @Test(arguments: Hashing.allCases)
+    func `a read through a default inserts nothing`(hashing: Hashing) {
+        var trie = Hash.Trie<Key, Int>()
+        trie.insert(key: hashing.key(1), value: 10)
+        let read = trie
+        #expect(read[hashing.key(1), default: 0] == 10)
+        #expect(read[hashing.key(2), default: 0] == 0)
+        #expect(read.count == 1)
+    }
+
+    @Test(arguments: Hashing.allCases)
     func `an edit that throws keeps what it changed`(hashing: Hashing) {
         var trie = Hash.Trie<Key, Int>()
         for id in 0..<40 { trie.insert(key: hashing.key(id), value: id) }
